@@ -7,7 +7,7 @@ require (
 	github.com/hashicorp/hcl/v2 v2.25.0
 	github.com/hashicorp/packer-plugin-sdk v0.6.14
 	github.com/phron-net/api v0.2.0
-	github.com/phron-net/phron-cli v0.0.0-20261128173124-fee6207c3caf
+	github.com/phron-net/phron-cli v0.1.0
 	github.com/zclconf/go-cty v1.19.0
 	golang.org/x/net v0.63.0
 )
