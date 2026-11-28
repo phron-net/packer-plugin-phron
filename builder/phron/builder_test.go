@@ -2,6 +2,8 @@ package phron
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -170,7 +172,7 @@ func baseConfig() map[string]interface{} {
 		"memory_gib":                   4,
 		"disk_gib":                     20,
 		"custom_operating_system_name": "golden",
-		"user_data":                    "#cloud-config\nruncmd: [\"echo {{ v1.local_hostname }}\"]\n",
+		"user_data":                    "#cloud-config\nruncmd: [\"echo hi\"]\n",
 	}
 }
 
@@ -202,8 +204,28 @@ func TestPrepareDefaultsAndRequiredFields(t *testing.T) {
 	if c.Tier != "shared" || !c.autoUser || c.ServerTimeout != 15*time.Minute || c.SnapshotName != "golden" {
 		t.Fatalf("defaults not applied: %+v", c)
 	}
-	if !strings.Contains(c.UserData, "{{ v1.local_hostname }}") {
-		t.Fatalf("the user data was interpolated: %q", c.UserData)
+}
+
+func TestUserDataFileIsNotInterpolated(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "user-data")
+	content := "#cloud-config\nruncmd: [\"echo {{ v1.local_hostname }}\"]\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raw := baseConfig()
+	delete(raw, "user_data")
+	raw["user_data_file"] = path
+	var b Builder
+	if _, _, err := b.Prepare(raw); err != nil {
+		t.Fatal(err)
+	}
+	if b.config.UserData != content {
+		t.Fatalf("user data = %q", b.config.UserData)
+	}
+	raw["user_data"] = "#cloud-config\n"
+	b = Builder{}
+	if _, _, err := b.Prepare(raw); err == nil {
+		t.Fatal("user_data with user_data_file must be refused")
 	}
 }
 

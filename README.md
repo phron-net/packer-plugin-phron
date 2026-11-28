@@ -111,7 +111,7 @@ Everything the build creates is billed while it exists: the temporary Server by 
 - **cloud-init.** By default the result is marked as running cloud-init, so the platform installs each new Server's SSH keys and network settings at its first boot, and `ssh_username` (default: the source's login user) becomes its login user. cloud-init runs once per instance: finish the build with `cloud-init clean` (as above) so a new Server counts as a fresh instance. For an image without cloud-init set `disable_cloud_init = true`; Servers created from it get no SSH key, so such an image must set up its own access.
 - **The Server's firewall** must accept SSH from the tunnel. A Server with no firewall rules, or one that allows port 22 from anywhere, works as it is.
 - **The tunnel** carries port 22 only and closes after 12 hours.
-- **User data** is passed unchanged (cloud-init's own `{{ }}` templates are not interpolated by Packer). It is not a place for secrets.
+- **User data** (`user_data`, or `user_data_file`) runs once at the temporary Server's first boot. Packer interpolates `user_data` like any string, so for cloud-init's own `{{ }}` templates use `user_data_file`, whose content is passed unchanged. It is not a place for secrets.
 - **Source Custom Operating System.** `source_custom_operating_system_id` layers a build on an earlier image; it must be `READY`, in the build's Location, and run cloud-init.
 
 ## Configuration

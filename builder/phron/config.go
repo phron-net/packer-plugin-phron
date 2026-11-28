@@ -74,10 +74,12 @@ type Config struct {
 	ServerName string `mapstructure:"server_name"`
 	// Cloud-init user data for the temporary Server's first boot, text of at
 	// most 64 KiB whose first line is #cloud-config, #!, #cloud-boothook or
-	// #include. It is not interpolated, so cloud-init's own {{ }} templates
-	// survive.
+	// #include. Packer interpolates it like any string, so write a literal {{
+	// as {{ "{{" }}, or use user_data_file, whose content is never interpolated.
 	UserData string `mapstructure:"user_data"`
-	// A file to read the user data from. Exclusive with user_data.
+	// A file to read the user data from; its content is used as it is, with no
+	// interpolation, so cloud-init's own {{ }} templates survive. Exclusive with
+	// user_data.
 	UserDataFile string `mapstructure:"user_data_file"`
 
 	// The name of the Custom Operating System that is built, 1 to 63
@@ -128,7 +130,7 @@ func (c *Config) Prepare(raws ...interface{}) ([]string, []string, error) {
 		Interpolate:        true,
 		InterpolateContext: &c.ctx,
 		InterpolateFilter: &interpolate.RenderFilter{
-			Exclude: []string{"user_data", "client_secret"},
+			Exclude: []string{"client_secret"},
 		},
 	}, raws...)
 	if err != nil {

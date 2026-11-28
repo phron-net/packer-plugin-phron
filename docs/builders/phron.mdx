@@ -33,8 +33,8 @@ SSH goes through the Phron API's tunnel, so the machine running Packer needs IPv
 - `source_operating_system_id` (string) - A platform Operating System, for example `debian-13`. Exactly one of this and the next.
 - `source_custom_operating_system_id` (string) - One of your Custom Operating Systems to build on. It must be `READY` and run cloud-init.
 - `server_name` (string) - The Server's name. Default `packer-` and a random suffix.
-- `user_data` (string) - Cloud-init user data for the first boot, at most 64 KiB, whose first line is `#cloud-config`, `#!`, `#cloud-boothook` or `#include`. Not interpolated by Packer.
-- `user_data_file` (string) - Read the user data from a file. Exclusive with `user_data`.
+- `user_data` (string) - Cloud-init user data for the first boot, at most 64 KiB, whose first line is `#cloud-config`, `#!`, `#cloud-boothook` or `#include`. Packer interpolates it like any string (write a literal `{{` as `{{ "{{" }}`).
+- `user_data_file` (string) - Read the user data from a file; the content is used as it is, with no interpolation. Exclusive with `user_data`.
 
 ## The result
 
