@@ -62,7 +62,8 @@ jobs:
         with:
           distribution: goreleaser
           version: v2.20.2
-          args: release --snapshot --clean --skip=publish,sign
+          # One target keeps the dry run short; a tag builds every platform.
+          args: release --snapshot --clean --skip=publish,sign --single-target
       - name: the archives are what packer plugins install expects
         run: |
           ls dist/*.zip | head -20
