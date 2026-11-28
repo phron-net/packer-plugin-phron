@@ -1,0 +1,41 @@
+---
+description: >
+  The phron-custom-os data source looks up one of your Custom Operating
+  Systems.
+page_title: Phron - Data Sources
+---
+
+# Phron Custom Operating System data source
+
+Type: `phron-custom-os`
+
+Looks up one of your Custom Operating Systems by id or by name, so a template can build on the newest one. With a name, the newest `READY` system with that name is returned (or the newest one in another state when none is ready).
+
+## Configuration
+
+Sign-in arguments are the same as the builder's (`client_id`, `client_secret`, `project_id`, `scope`, `endpoint`, `token_url`, and the `PHRON_*` environment variables).
+
+- `id` (string) - The Custom Operating System's id. Exactly one of `id` and `name`.
+- `name` (string) - Its name.
+- `workspace_id` (string) - Look only in this Workspace.
+
+## Output
+
+`id`, `name`, `description`, `workspace_id`, `location`, `state` (`IMPORTING`, `READY` or `FAILED`), `login_user`, `cloud_init` (bool), `min_disk_gib` (number) and `created_at` (RFC 3339).
+
+## Example
+
+```hcl
+data "phron-custom-os" "base" {
+  name = "debian-web"
+}
+
+source "phron" "next" {
+  location                          = data.phron-custom-os.base.location
+  source_custom_operating_system_id = data.phron-custom-os.base.id
+  vcpus                             = 2
+  memory_gib                        = 4
+  disk_gib                          = max(20, data.phron-custom-os.base.min_disk_gib)
+  custom_operating_system_name      = "debian-web-next"
+}
+```

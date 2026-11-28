@@ -1,0 +1,66 @@
+---
+description: >
+  The phron builder creates a Custom Operating System from a temporary Phron
+  Server.
+page_title: Phron - Builders
+---
+
+# Phron builder
+
+Type: `phron`
+
+The `phron` builder starts a temporary Server, runs the provisioners over SSH, stops it, saves a Snapshot, turns the Snapshot into a Custom Operating System and deletes the temporary Server, Snapshot and SSH key. The artifact's id is the Custom Operating System's id.
+
+SSH goes through the Phron API's tunnel, so the machine running Packer needs IPv4 only. See the [README](https://github.com/phron-net/packer-plugin-phron#readme) for a complete template.
+
+## Sign-in
+
+| Argument | Environment variable | Default |
+|---|---|---|
+| `client_id` | `PHRON_CLIENT_ID` | required |
+| `client_secret` | `PHRON_CLIENT_SECRET` | required |
+| `project_id` | `PHRON_PROJECT_ID` | required unless `scope` is set |
+| `scope` | `PHRON_SCOPE` | built from `project_id` |
+| `endpoint` | `PHRON_ENDPOINT` | `https://api.phron.net` |
+| `token_url` | `PHRON_TOKEN_URL` | `https://auth.atestum.com/oauth/v2/token` |
+
+## The temporary Server
+
+- `location` (string, required unless `source_custom_operating_system_id` is set) - The Location the Server is built in and the Custom Operating System is stored in, for example `fsn1`. With a source Custom Operating System it defaults to that system's Location, and must equal it.
+- `workspace_id` (string) - The Workspace of the Server and of the Custom Operating System. Empty is the Organization's default Workspace.
+- `tier` (string) - `shared` (default) or `dedicated` vCPUs.
+- `vcpus` (int, required), `memory_gib` (int, required), `disk_gib` (int, required) - The Server's size. `disk_gib` is also the smallest disk a Server created from the result can have, and must be at least the source's minimum.
+- `source_operating_system_id` (string) - A platform Operating System, for example `debian-13`. Exactly one of this and the next.
+- `source_custom_operating_system_id` (string) - One of your Custom Operating Systems to build on. It must be `READY` and run cloud-init.
+- `server_name` (string) - The Server's name. Default `packer-` and a random suffix.
+- `user_data` (string) - Cloud-init user data for the first boot, at most 64 KiB, whose first line is `#cloud-config`, `#!`, `#cloud-boothook` or `#include`. Not interpolated by Packer.
+- `user_data_file` (string) - Read the user data from a file. Exclusive with `user_data`.
+
+## The result
+
+- `custom_operating_system_name` (string) - Its name, 1 to 63 characters. Default `packer-` and the Unix time.
+- `custom_operating_system_description` (string) - Its description.
+- `disable_cloud_init` (bool) - Mark the result as not running cloud-init. Default false: the result runs cloud-init and its login user is `ssh_username`.
+- `snapshot_name` (string) - The temporary Snapshot's name. Default: the Custom Operating System's name.
+- `keep_snapshot` (bool) - Keep the Snapshot after the build. Default false.
+
+## Connection
+
+The SSH communicator's arguments apply (`ssh_username`, `ssh_timeout`, `ssh_private_key_file`, `temporary_key_pair_type`, `ssh_pty`, `ssh_file_transfer_method`, ...). Differences:
+
+- `ssh_username` defaults to the source system's login user.
+- `temporary_key_pair_type` defaults to `ed25519`.
+- `ssh_timeout` defaults to 10 minutes.
+- `ssh_direct` (bool) - Connect straight to the Server's IPv6 address instead of through the API's tunnel. Default false. Set `ssh_proxy_host` or `ssh_bastion_host` and the tunnel is not used either.
+- `communicator = "none"` skips SSH: only the user data configures the Server.
+
+## Timeouts
+
+- `server_timeout` (duration) - Wait for the Server to run. Default `15m`.
+- `stop_timeout` (duration) - Wait for a graceful stop before the Server is powered off. Default `5m`.
+- `snapshot_timeout` (duration) - Wait for the Snapshot. Default `1h`.
+- `import_timeout` (duration) - Wait for the Custom Operating System to be `READY`. Default `6h`.
+
+## Build data for provisioners
+
+`{{ build `ServerID` }}`, `{{ build `ServerAddress` }}` and `{{ build `LoginUser` }}` are available to provisioners and post-processors. The artifact's `State` holds `custom_operating_system_id`.

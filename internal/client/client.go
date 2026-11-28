@@ -1,0 +1,196 @@
+// Package client signs in to the Phron API and gives the builder and the data
+// source one small interface over ServerService, plus the tunnel that carries
+// SSH to a Server with no IPv6 path from the machine running Packer.
+package client
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+
+	phronv1 "github.com/phron-net/api/gen/zonhoren/phron/v1"
+	"github.com/phron-net/api/gen/zonhoren/phron/v1/phronv1connect"
+	"github.com/phron-net/phron-cli/tunnel"
+)
+
+// API is the part of ServerService the plugin calls. phronv1connect's
+// ServerServiceClient satisfies it; a test supplies a fake.
+type API interface {
+	ListOperatingSystems(context.Context, *connect.Request[phronv1.ListOperatingSystemsRequest]) (*connect.Response[phronv1.ListOperatingSystemsResponse], error)
+	CreateSshKey(context.Context, *connect.Request[phronv1.CreateSshKeyRequest]) (*connect.Response[phronv1.CreateSshKeyResponse], error)
+	DeleteSshKey(context.Context, *connect.Request[phronv1.DeleteSshKeyRequest]) (*connect.Response[phronv1.DeleteSshKeyResponse], error)
+	CreateServer(context.Context, *connect.Request[phronv1.CreateServerRequest]) (*connect.Response[phronv1.CreateServerResponse], error)
+	GetServer(context.Context, *connect.Request[phronv1.GetServerRequest]) (*connect.Response[phronv1.GetServerResponse], error)
+	DeleteServer(context.Context, *connect.Request[phronv1.DeleteServerRequest]) (*connect.Response[phronv1.DeleteServerResponse], error)
+	StopServer(context.Context, *connect.Request[phronv1.StopServerRequest]) (*connect.Response[phronv1.StopServerResponse], error)
+	ListServerBackups(context.Context, *connect.Request[phronv1.ListServerBackupsRequest]) (*connect.Response[phronv1.ListServerBackupsResponse], error)
+	CreateServerSnapshot(context.Context, *connect.Request[phronv1.CreateServerSnapshotRequest]) (*connect.Response[phronv1.CreateServerSnapshotResponse], error)
+	DeleteServerSnapshot(context.Context, *connect.Request[phronv1.DeleteServerSnapshotRequest]) (*connect.Response[phronv1.DeleteServerSnapshotResponse], error)
+	CreateCustomOperatingSystem(context.Context, *connect.Request[phronv1.CreateCustomOperatingSystemRequest]) (*connect.Response[phronv1.CreateCustomOperatingSystemResponse], error)
+	GetCustomOperatingSystem(context.Context, *connect.Request[phronv1.GetCustomOperatingSystemRequest]) (*connect.Response[phronv1.GetCustomOperatingSystemResponse], error)
+	ListCustomOperatingSystems(context.Context, *connect.Request[phronv1.ListCustomOperatingSystemsRequest]) (*connect.Response[phronv1.ListCustomOperatingSystemsResponse], error)
+	DeleteCustomOperatingSystem(context.Context, *connect.Request[phronv1.DeleteCustomOperatingSystemRequest]) (*connect.Response[phronv1.DeleteCustomOperatingSystemResponse], error)
+}
+
+// Client is a signed-in API client.
+type Client struct {
+	API API
+	// DialTunnel opens a tunnel to a port of a Server through the API.
+	DialTunnel func(ctx context.Context, serverID string, port int) (net.Conn, error)
+}
+
+// Settings is the sign-in part of a builder's or data source's configuration.
+// Empty fields fall back to the PHRON_* environment variables, as the
+// Terraform provider and the phron command do.
+type Settings struct {
+	ClientID     string
+	ClientSecret string
+	ProjectID    string
+	Scope        string
+	Endpoint     string
+	TokenURL     string
+}
+
+// FromEnv fills each empty field from its environment variable.
+func (s Settings) FromEnv() Settings {
+	pick := func(v *string, name string) {
+		if *v == "" {
+			*v = strings.TrimSpace(os.Getenv(name))
+		}
+	}
+	pick(&s.ClientID, "PHRON_CLIENT_ID")
+	pick(&s.ClientSecret, "PHRON_CLIENT_SECRET")
+	pick(&s.ProjectID, "PHRON_PROJECT_ID")
+	pick(&s.Scope, "PHRON_SCOPE")
+	pick(&s.Endpoint, "PHRON_ENDPOINT")
+	pick(&s.TokenURL, "PHRON_TOKEN_URL")
+	return s
+}
+
+// Validate reports what is missing, as a list of errors.
+func (s Settings) Validate() []error {
+	if _, err := s.FromEnv().tunnelConfig().Resolved(); err != nil {
+		return []error{err}
+	}
+	return nil
+}
+
+func (s Settings) tunnelConfig() tunnel.Config {
+	return tunnel.Config{
+		ClientID:     s.ClientID,
+		ClientSecret: s.ClientSecret,
+		ProjectID:    s.ProjectID,
+		Scope:        s.Scope,
+		Endpoint:     s.Endpoint,
+		TokenURL:     s.TokenURL,
+	}
+}
+
+// New builds a client. It signs in lazily: the first call fetches a token, and
+// a token about to expire is replaced.
+func New(s Settings) (*Client, error) {
+	cfg, err := s.FromEnv().tunnelConfig().Resolved()
+	if err != nil {
+		return nil, err
+	}
+	ts := &tokenSource{cfg: cfg}
+	httpClient := &http.Client{
+		Transport: &bearerTransport{base: http.DefaultTransport, ts: ts},
+		Timeout:   2 * time.Minute,
+	}
+	tunnel.UserAgent = "packer-plugin-phron"
+	return &Client{
+		API: phronv1connect.NewServerServiceClient(httpClient, cfg.Endpoint, connect.WithProtoJSON()),
+		DialTunnel: func(ctx context.Context, serverID string, port int) (net.Conn, error) {
+			tok, err := ts.token(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return tunnel.Dial(ctx, cfg.Endpoint, serverID, port, tok)
+		},
+	}, nil
+}
+
+type tokenSource struct {
+	cfg tunnel.Config
+	mu  sync.Mutex
+	tok tunnel.Token
+}
+
+func (t *tokenSource) token(ctx context.Context) (string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.tok.AccessToken != "" && time.Until(t.tok.Expiry) > time.Minute {
+		return t.tok.AccessToken, nil
+	}
+	tok, err := tunnel.FetchToken(ctx, t.cfg)
+	if err != nil {
+		return "", err
+	}
+	if tok.Expiry.IsZero() {
+		tok.Expiry = time.Now().Add(5 * time.Minute)
+	}
+	t.tok = tok
+	return tok.AccessToken, nil
+}
+
+type bearerTransport struct {
+	base http.RoundTripper
+	ts   *tokenSource
+}
+
+func (b *bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	tok, err := b.ts.token(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+tok)
+	return b.base.RoundTrip(r)
+}
+
+// IsNotFound reports whether err is the API's NOT_FOUND.
+func IsNotFound(err error) bool {
+	var ce *connect.Error
+	return errors.As(err, &ce) && ce.Code() == connect.CodeNotFound
+}
+
+// Transient reports whether err is the API or the network failing for a
+// moment, so a poll can ask again.
+func Transient(err error) bool {
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		return false
+	}
+	switch ce.Code() {
+	case connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeInternal, connect.CodeUnknown:
+		return true
+	}
+	return false
+}
+
+type apiError struct {
+	msg string
+	err error
+}
+
+func (e *apiError) Error() string { return e.msg }
+func (e *apiError) Unwrap() error { return e.err }
+
+// Describe words an API error for a Packer user; the cause stays reachable
+// through errors.As.
+func Describe(what string, err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return &apiError{msg: fmt.Sprintf("%s: %s (%s)", what, ce.Message(), strings.ToLower(ce.Code().String())), err: err}
+	}
+	return fmt.Errorf("%s: %w", what, err)
+}

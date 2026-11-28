@@ -1,0 +1,59 @@
+# GoReleaser configuration. A release is a pushed version tag (v*). The layout
+# is the one `packer plugins install` reads: one zip per platform named
+# <project>_v<version>_<plugin API version>_<os>_<arch> holding the binary of
+# the same name, and a <project>_v<version>_SHA256SUMS file. API_VERSION is
+# the plugin SDK's protocol version, set by the workflow from
+# `go run . describe`.
+version: 2
+
+env:
+  - CGO_ENABLED=0
+
+before:
+  hooks:
+    # The HCL2 specs are generated, not committed.
+    - go generate ./...
+
+builds:
+  - id: plugin
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    flags:
+      - -trimpath
+    ldflags:
+      - "-s -w -X {{ .ModulePath }}/version.Version={{ .Version }} -X {{ .ModulePath }}/version.VersionPrerelease= "
+    goos:
+      - linux
+      - darwin
+      - windows
+      - freebsd
+    goarch:
+      - amd64
+      - arm64
+      - arm
+      - "386"
+    ignore:
+      - goos: darwin
+        goarch: arm
+      - goos: darwin
+        goarch: "386"
+      - goos: windows
+        goarch: arm
+    binary: "{{ .ProjectName }}_v{{ .Version }}_{{ .Env.API_VERSION }}_{{ .Os }}_{{ .Arch }}"
+
+archives:
+  - formats: [zip]
+    files:
+      - none*
+    name_template: "{{ .ProjectName }}_v{{ .Version }}_{{ .Env.API_VERSION }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "{{ .ProjectName }}_v{{ .Version }}_SHA256SUMS"
+  algorithm: sha256
+
+# No signing: the release has no GPG key. Packer checks the SHA256SUMS file.
+
+release:
+  draft: false
+
+changelog:
+  disable: true
