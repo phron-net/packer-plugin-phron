@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,8 +41,9 @@ jobs:
           go build -o packer-plugin-phron .
           packer-sdc plugin-check packer-plugin-phron
 
-  # Proves the release configuration on every push without a tag.
-  release-dry-run:
+  # Proves the release configuration on every push: the config is valid and
+  # the plugin builds for the runner's platform.
+  release-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -62,8 +64,38 @@ jobs:
         with:
           distribution: goreleaser
           version: v2.20.2
-          # One target keeps the dry run short; a tag builds every platform.
-          args: release --snapshot --clean --skip=publish,sign --single-target
+          args: check
+      - uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.2
+          args: build --snapshot --clean --single-target
+
+  # The whole release without publishing: every platform, the zip archives and
+  # the checksum file (14 minutes), run by hand with "Run workflow".
+  release-dry-run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.3"
+      - name: install packer-sdc
+        run: |
+          sdk=$(go list -m -f '{{.Version}}' github.com/hashicorp/packer-plugin-sdk)
+          go install "github.com/hashicorp/packer-plugin-sdk/cmd/packer-sdc@${sdk}"
+      - name: generate the HCL2 specs
+        run: go generate ./...
+      - name: the plugin's API version
+        run: echo "API_VERSION=$(go run . describe | jq -r '.api_version')" >> "$GITHUB_ENV"
+      - uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.2
+          args: release --snapshot --clean --skip=publish,sign
       - name: the archives are what packer plugins install expects
         run: |
           ls dist/*.zip | head -20
