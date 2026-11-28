@@ -1,7 +1,6 @@
 package phron
 
 import (
-	"context"
 	"fmt"
 
 	"connectrpc.com/connect"
