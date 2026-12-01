@@ -1,6 +1,6 @@
 # Packer plugin for Phron
 
-Build a [Phron](https://phron.net) **Custom Operating System** with [Packer](https://developer.hashicorp.com/packer): the `phron` builder starts a temporary Server, runs your provisioners over SSH, stops the Server, saves its disk as a Snapshot, turns the Snapshot into a Custom Operating System and deletes everything temporary. The artifact is the Custom Operating System's id, which a Server is created from (`custom_operating_system_id`).
+Build a [Phron](https://phron.net) **Custom Operating System** with [Packer](https://developer.hashicorp.com/packer): the `phron` builder starts a temporary Server, runs your provisioners over SSH, stops the Server, takes an on-demand disk backup of it, turns that into a Custom Operating System and deletes everything temporary. The artifact is the Custom Operating System's id, which a Server is created from (`custom_operating_system_id`).
 
 It works from a machine with **IPv4 only**, such as a typical CI runner. A Phron Server has an IPv6 address and no IPv4 address, so the plugin reaches its SSH port through the Phron API's tunnel (`wss://api.phron.net/servers/<id>/tunnel`), signed in with the same OAuth client as the API calls. No bastion host and no `ProxyCommand` are needed. On a machine with IPv6 you can set `ssh_direct = true` to connect directly.
 
@@ -21,7 +21,7 @@ Then run `packer init`, or install by hand with `packer plugins install github.c
 
 ## Sign in
 
-Create an API client (a machine user) of your Organization on the console's **API clients** page, with a Role that may create Servers, Snapshots and Custom Operating Systems and open the SSH tunnel (Admin or Developer). Give Packer its credentials through the environment, the same names the [Terraform provider](https://github.com/phron-net/terraform-provider-phron) and the [`phron` command](https://github.com/phron-net/phron-cli) use:
+Create an API client (a machine user) of your Organization on the console's **API clients** page, with a Role that may create Servers, disk backups and Custom Operating Systems and open the SSH tunnel (Admin or Developer). Give Packer its credentials through the environment, the same names the [Terraform provider](https://github.com/phron-net/terraform-provider-phron) and the [`phron` command](https://github.com/phron-net/phron-cli) use:
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -100,11 +100,11 @@ Create a Server from the result by passing that id as `custom_operating_system_i
 2. Creates an in-memory SSH key pair and registers the public key as a temporary SSH key named `packer-<random>`.
 3. Creates the temporary Server with that key and your `user_data`, and waits until it is running.
 4. Connects with the SSH communicator through the API's tunnel and runs the provisioners.
-5. Stops the Server (gracefully, then by force after `stop_timeout`), takes a Snapshot and waits for it.
-6. Saves the Snapshot as a Custom Operating System and waits until it is `READY`.
-7. Deletes the Snapshot (unless `keep_snapshot`), the Server and the temporary SSH key. If the build fails or is cancelled, they are deleted too, together with an unfinished Custom Operating System.
+5. Stops the Server (gracefully, then by force after `stop_timeout`), takes an on-demand disk backup and waits for it.
+6. Saves the disk backup as a Custom Operating System and waits until it is `READY`.
+7. Deletes the disk backup (unless `keep_disk_backup`), the Server and the temporary SSH key. If the build fails or is cancelled, they are deleted too, together with an unfinished Custom Operating System.
 
-Everything the build creates is billed while it exists: the temporary Server by the hour, the Snapshot and the Custom Operating System by stored GiB. If Packer is killed without cleaning up, delete the leftovers (a Server, a Snapshot and an SSH key named `packer-...`) in the console.
+Everything the build creates is billed while it exists: the temporary Server by the hour, the disk backup and the Custom Operating System by stored GiB. If Packer is killed without cleaning up, delete the leftovers (a Server, a disk backup and an SSH key named `packer-...`) in the console.
 
 ## Things to know
 

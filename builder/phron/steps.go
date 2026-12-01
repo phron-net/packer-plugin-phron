@@ -307,7 +307,7 @@ func (s *stepTunnel) Cleanup(state multistep.StateBag) {
 
 // ---- stop ----------------------------------------------------------------
 
-// stepStopServer stops the Server so the disk is quiet for the Snapshot.
+// stepStopServer stops the Server so the disk is quiet for the disk backup.
 type stepStopServer struct {
 	api    client.API
 	config *Config
@@ -355,80 +355,80 @@ func (s *stepStopServer) Run(ctx context.Context, state multistep.StateBag) mult
 
 func (s *stepStopServer) Cleanup(multistep.StateBag) {}
 
-// ---- Snapshot ------------------------------------------------------------
+// ---- Disk backup --------------------------------------------------------
 
-// stepSnapshot takes the Snapshot the Custom Operating System is made from.
-type stepSnapshot struct {
-	api        client.API
-	config     *Config
-	serverID   string
-	snapshotID string
+// stepDiskBackup takes the disk backup the Custom Operating System is made from.
+type stepDiskBackup struct {
+	api          client.API
+	config       *Config
+	serverID     string
+	diskBackupID string
 }
 
-func (s *stepSnapshot) Run(ctx context.Context, state multistep.StateBag) multistep.StepAction {
+func (s *stepDiskBackup) Run(ctx context.Context, state multistep.StateBag) multistep.StepAction {
 	ui := state.Get("ui").(packersdk.Ui)
 	s.serverID = state.Get("server_id").(string)
-	ui.Say("Taking a Snapshot of the Server's disk...")
-	resp, err := s.api.CreateServerSnapshot(ctx, connect.NewRequest(&phronv1.CreateServerSnapshotRequest{
+	ui.Say("Taking an on-demand disk backup of the Server's disk...")
+	resp, err := s.api.CreateServerDiskBackup(ctx, connect.NewRequest(&phronv1.CreateServerDiskBackupRequest{
 		ServerId: s.serverID,
-		Name:     s.config.SnapshotName,
+		Name:     s.config.DiskBackupName,
 	}))
 	if err != nil {
-		return halt(state, ui, client.Describe("could not take the Snapshot", err))
+		return halt(state, ui, client.Describe("could not take the disk backup", err))
 	}
-	s.snapshotID = resp.Msg.GetSnapshot().GetId()
-	state.Put("snapshot_id", s.snapshotID)
+	s.diskBackupID = resp.Msg.GetDiskBackup().GetId()
+	state.Put("disk_backup_id", s.diskBackupID)
 
-	err = waitFor(ctx, "the Snapshot", s.config.SnapshotTimeout, func(ctx context.Context) (bool, error) {
-		resp, err := s.api.ListServerBackups(ctx, connect.NewRequest(&phronv1.ListServerBackupsRequest{ServerId: s.serverID}))
+	err = waitFor(ctx, "the disk backup", s.config.DiskBackupTimeout, func(ctx context.Context) (bool, error) {
+		resp, err := s.api.ListServerDiskBackups(ctx, connect.NewRequest(&phronv1.ListServerDiskBackupsRequest{ServerId: s.serverID}))
 		if err != nil {
-			return false, client.Describe("could not read the Snapshots", err)
+			return false, client.Describe("could not read the disk backups", err)
 		}
-		for _, b := range resp.Msg.GetBackups() {
-			if b.GetId() != s.snapshotID {
+		for _, b := range resp.Msg.GetDiskBackups() {
+			if b.GetId() != s.diskBackupID {
 				continue
 			}
 			switch b.GetState() {
-			case phronv1.ServerBackupState_SERVER_BACKUP_STATE_READY:
+			case phronv1.ServerDiskBackupState_SERVER_DISK_BACKUP_STATE_READY:
 				return true, nil
-			case phronv1.ServerBackupState_SERVER_BACKUP_STATE_FAILED:
-				return false, fmt.Errorf("the Snapshot failed")
+			case phronv1.ServerDiskBackupState_SERVER_DISK_BACKUP_STATE_FAILED:
+				return false, fmt.Errorf("the disk backup failed")
 			}
 			return false, nil
 		}
-		return false, fmt.Errorf("the Snapshot %s is gone", s.snapshotID)
+		return false, fmt.Errorf("the disk backup %s is gone", s.diskBackupID)
 	})
 	if err != nil {
 		return halt(state, ui, err)
 	}
-	ui.Say("The Snapshot is ready.")
+	ui.Say("The disk backup is ready.")
 	return multistep.ActionContinue
 }
 
-// Cleanup deletes the Snapshot unless keep_snapshot is set. It runs before the
+// Cleanup deletes the disk backup unless keep_disk_backup is set. It runs before the
 // Server's own cleanup and after the Custom Operating System's, which no
 // longer needs it once it is ready (it holds its own copy of the disk).
-func (s *stepSnapshot) Cleanup(state multistep.StateBag) {
-	if s.snapshotID == "" || s.config.KeepSnapshot {
+func (s *stepDiskBackup) Cleanup(state multistep.StateBag) {
+	if s.diskBackupID == "" || s.config.KeepDiskBackup {
 		return
 	}
 	ui := state.Get("ui").(packersdk.Ui)
 	ctx, cancel := cleanupContext()
 	defer cancel()
-	ui.Say("Deleting the Snapshot...")
-	_, err := s.api.DeleteServerSnapshot(ctx, connect.NewRequest(&phronv1.DeleteServerSnapshotRequest{
-		ServerId:   s.serverID,
-		SnapshotId: s.snapshotID,
+	ui.Say("Deleting the disk backup...")
+	_, err := s.api.DeleteServerDiskBackup(ctx, connect.NewRequest(&phronv1.DeleteServerDiskBackupRequest{
+		ServerId:     s.serverID,
+		DiskBackupId: s.diskBackupID,
 	}))
 	if err != nil && !client.IsNotFound(err) {
-		ui.Error(client.Describe("could not delete the Snapshot "+s.snapshotID, err).Error())
+		ui.Error(client.Describe("could not delete the disk backup "+s.diskBackupID, err).Error())
 	}
-	s.snapshotID = ""
+	s.diskBackupID = ""
 }
 
 // ---- Custom Operating System ---------------------------------------------
 
-// stepCreateCustomOS saves the Snapshot as a Custom Operating System and waits
+// stepCreateCustomOS saves the disk backup as a Custom Operating System and waits
 // for the import. An unfinished one is deleted when the build fails.
 type stepCreateCustomOS struct {
 	api    client.API
@@ -444,10 +444,10 @@ func (s *stepCreateCustomOS) Run(ctx context.Context, state multistep.StateBag) 
 		Name:        c.CustomOperatingSystemName,
 		Description: c.CustomOperatingSystemDescription,
 		WorkspaceId: c.WorkspaceID,
-		Source: &phronv1.CreateCustomOperatingSystemRequest_Snapshot{
-			Snapshot: &phronv1.CustomOperatingSystemSnapshotSource{
-				ServerId:   state.Get("server_id").(string),
-				SnapshotId: state.Get("snapshot_id").(string),
+		Source: &phronv1.CreateCustomOperatingSystemRequest_DiskBackup{
+			DiskBackup: &phronv1.CustomOperatingSystemDiskBackupSource{
+				ServerId:     state.Get("server_id").(string),
+				DiskBackupId: state.Get("disk_backup_id").(string),
 			},
 		},
 		CloudInit: !c.DisableCloudInit,
@@ -455,7 +455,7 @@ func (s *stepCreateCustomOS) Run(ctx context.Context, state multistep.StateBag) 
 	if req.CloudInit {
 		req.LoginUser = state.Get("login_user").(string)
 	}
-	ui.Say(fmt.Sprintf("Saving the Snapshot as the Custom Operating System %q...", c.CustomOperatingSystemName))
+	ui.Say(fmt.Sprintf("Saving the disk backup as the Custom Operating System %q...", c.CustomOperatingSystemName))
 	resp, err := s.api.CreateCustomOperatingSystem(ctx, connect.NewRequest(req))
 	if err != nil {
 		return halt(state, ui, client.Describe("could not create the Custom Operating System", err))

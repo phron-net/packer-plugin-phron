@@ -9,7 +9,7 @@ page_title: Phron - Builders
 
 Type: `phron`
 
-The `phron` builder starts a temporary Server, runs the provisioners over SSH, stops it, saves a Snapshot, turns the Snapshot into a Custom Operating System and deletes the temporary Server, Snapshot and SSH key. The artifact's id is the Custom Operating System's id.
+The `phron` builder starts a temporary Server, runs the provisioners over SSH, stops it, takes an on-demand disk backup, turns it into a Custom Operating System and deletes the temporary Server, disk backup and SSH key. The artifact's id is the Custom Operating System's id.
 
 SSH goes through the Phron API's tunnel, so the machine running Packer needs IPv4 only. See the [README](https://github.com/phron-net/packer-plugin-phron#readme) for a complete template.
 
@@ -41,8 +41,8 @@ SSH goes through the Phron API's tunnel, so the machine running Packer needs IPv
 - `custom_operating_system_name` (string) - Its name, 1 to 63 characters. Default `packer-` and the Unix time.
 - `custom_operating_system_description` (string) - Its description.
 - `disable_cloud_init` (bool) - Mark the result as not running cloud-init. Default false: the result runs cloud-init and its login user is `ssh_username`.
-- `snapshot_name` (string) - The temporary Snapshot's name. Default: the Custom Operating System's name.
-- `keep_snapshot` (bool) - Keep the Snapshot after the build. Default false.
+- `disk_backup_name` (string) - The temporary disk backup's name. Default: the Custom Operating System's name.
+- `keep_disk_backup` (bool) - Keep the disk backup after the build. Default false.
 
 ## Connection
 
@@ -58,7 +58,7 @@ The SSH communicator's arguments apply (`ssh_username`, `ssh_timeout`, `ssh_priv
 
 - `server_timeout` (duration) - Wait for the Server to run. Default `15m`.
 - `stop_timeout` (duration) - Wait for a graceful stop before the Server is powered off. Default `5m`.
-- `snapshot_timeout` (duration) - Wait for the Snapshot. Default `1h`.
+- `disk_backup_timeout` (duration) - Wait for the disk backup. Default `1h`.
 - `import_timeout` (duration) - Wait for the Custom Operating System to be `READY`. Default `6h`.
 
 ## Build data for provisioners

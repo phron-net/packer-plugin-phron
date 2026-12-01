@@ -113,20 +113,20 @@ func (f *fakeAPI) DeleteServer(context.Context, *connect.Request[phronv1.DeleteS
 	return connect.NewResponse(&phronv1.DeleteServerResponse{}), nil
 }
 
-func (f *fakeAPI) CreateServerSnapshot(context.Context, *connect.Request[phronv1.CreateServerSnapshotRequest]) (*connect.Response[phronv1.CreateServerSnapshotResponse], error) {
-	f.note("CreateServerSnapshot")
-	return connect.NewResponse(&phronv1.CreateServerSnapshotResponse{Snapshot: &phronv1.ServerBackup{Id: "snap-1"}}), nil
+func (f *fakeAPI) CreateServerDiskBackup(context.Context, *connect.Request[phronv1.CreateServerDiskBackupRequest]) (*connect.Response[phronv1.CreateServerDiskBackupResponse], error) {
+	f.note("CreateServerDiskBackup")
+	return connect.NewResponse(&phronv1.CreateServerDiskBackupResponse{DiskBackup: &phronv1.ServerDiskBackup{Id: "snap-1"}}), nil
 }
 
-func (f *fakeAPI) ListServerBackups(context.Context, *connect.Request[phronv1.ListServerBackupsRequest]) (*connect.Response[phronv1.ListServerBackupsResponse], error) {
-	return connect.NewResponse(&phronv1.ListServerBackupsResponse{Backups: []*phronv1.ServerBackup{
-		{Id: "snap-1", State: phronv1.ServerBackupState_SERVER_BACKUP_STATE_READY},
+func (f *fakeAPI) ListServerDiskBackups(context.Context, *connect.Request[phronv1.ListServerDiskBackupsRequest]) (*connect.Response[phronv1.ListServerDiskBackupsResponse], error) {
+	return connect.NewResponse(&phronv1.ListServerDiskBackupsResponse{DiskBackups: []*phronv1.ServerDiskBackup{
+		{Id: "snap-1", State: phronv1.ServerDiskBackupState_SERVER_DISK_BACKUP_STATE_READY},
 	}}), nil
 }
 
-func (f *fakeAPI) DeleteServerSnapshot(context.Context, *connect.Request[phronv1.DeleteServerSnapshotRequest]) (*connect.Response[phronv1.DeleteServerSnapshotResponse], error) {
-	f.note("DeleteServerSnapshot")
-	return connect.NewResponse(&phronv1.DeleteServerSnapshotResponse{}), nil
+func (f *fakeAPI) DeleteServerDiskBackup(context.Context, *connect.Request[phronv1.DeleteServerDiskBackupRequest]) (*connect.Response[phronv1.DeleteServerDiskBackupResponse], error) {
+	f.note("DeleteServerDiskBackup")
+	return connect.NewResponse(&phronv1.DeleteServerDiskBackupResponse{}), nil
 }
 
 func (f *fakeAPI) CreateCustomOperatingSystem(_ context.Context, r *connect.Request[phronv1.CreateCustomOperatingSystemRequest]) (*connect.Response[phronv1.CreateCustomOperatingSystemResponse], error) {
@@ -201,7 +201,7 @@ func TestPrepareDefaultsAndRequiredFields(t *testing.T) {
 		t.Fatalf("generated variables = %v", gen)
 	}
 	c := b.config
-	if c.Tier != "shared" || !c.autoUser || c.ServerTimeout != 15*time.Minute || c.SnapshotName != "golden" {
+	if c.Tier != "shared" || !c.autoUser || c.ServerTimeout != 15*time.Minute || c.DiskBackupName != "golden" {
 		t.Fatalf("defaults not applied: %+v", c)
 	}
 }
@@ -283,11 +283,11 @@ func TestBuildCreatesTheCustomOperatingSystemAndCleansUp(t *testing.T) {
 	}
 	co := api.createOS
 	if co.GetName() != "golden" || !co.GetCloudInit() || co.GetLoginUser() != "debian" ||
-		co.GetSnapshot().GetServerId() != "srv-1" || co.GetSnapshot().GetSnapshotId() != "snap-1" {
+		co.GetDiskBackup().GetServerId() != "srv-1" || co.GetDiskBackup().GetDiskBackupId() != "snap-1" {
 		t.Fatalf("create custom os request = %+v", co)
 	}
 
-	for _, name := range []string{"StopServer", "DeleteServerSnapshot", "DeleteServer", "DeleteSshKey"} {
+	for _, name := range []string{"StopServer", "DeleteServerDiskBackup", "DeleteServer", "DeleteSshKey"} {
 		if !api.called(name) {
 			t.Errorf("%s was not called", name)
 		}
@@ -295,24 +295,24 @@ func TestBuildCreatesTheCustomOperatingSystemAndCleansUp(t *testing.T) {
 	if api.called("DeleteCustomOperatingSystem") {
 		t.Error("a finished Custom Operating System must be kept")
 	}
-	if api.indexOf("DeleteServerSnapshot") > api.indexOf("DeleteServer") {
-		t.Error("the Snapshot must go before the Server")
+	if api.indexOf("DeleteServerDiskBackup") > api.indexOf("DeleteServer") {
+		t.Error("the disk backup must go before the Server")
 	}
 	if api.indexOf("DeleteServer") > api.indexOf("DeleteSshKey") {
 		t.Error("the key must go after the Server")
 	}
 }
 
-func TestKeepSnapshotKeepsIt(t *testing.T) {
+func TestKeepDiskBackupKeepsIt(t *testing.T) {
 	api := &fakeAPI{}
 	raw := baseConfig()
-	raw["keep_snapshot"] = true
+	raw["keep_disk_backup"] = true
 	b := newBuilder(t, api, raw)
 	if _, err := b.Run(context.Background(), packersdk.TestUi(t), &packersdk.MockHook{}); err != nil {
 		t.Fatal(err)
 	}
-	if api.called("DeleteServerSnapshot") {
-		t.Error("keep_snapshot must keep the Snapshot")
+	if api.called("DeleteServerDiskBackup") {
+		t.Error("keep_disk_backup must keep the disk backup")
 	}
 }
 
@@ -323,7 +323,7 @@ func TestAFailedImportDeletesEverythingTemporaryAndTheRecord(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "The disk could not be read.") {
 		t.Fatalf("err = %v", err)
 	}
-	for _, name := range []string{"DeleteCustomOperatingSystem", "DeleteServerSnapshot", "DeleteServer", "DeleteSshKey"} {
+	for _, name := range []string{"DeleteCustomOperatingSystem", "DeleteServerDiskBackup", "DeleteServer", "DeleteSshKey"} {
 		if !api.called(name) {
 			t.Errorf("%s was not called after a failed import", name)
 		}

@@ -94,13 +94,13 @@ type Config struct {
 	// a new Server counts as a fresh instance.
 	DisableCloudInit bool `mapstructure:"disable_cloud_init"`
 
-	// The name of the Snapshot taken of the stopped Server. Defaults to the
+	// The name of the disk backup taken of the stopped Server. Defaults to the
 	// Custom Operating System's name.
-	SnapshotName string `mapstructure:"snapshot_name"`
-	// Keep the Snapshot after the Custom Operating System is ready. Off by
+	DiskBackupName string `mapstructure:"disk_backup_name"`
+	// Keep the disk backup after the Custom Operating System is ready. Off by
 	// default: the Custom Operating System holds its own copy of the disk, and a
-	// Snapshot is billed on its own.
-	KeepSnapshot bool `mapstructure:"keep_snapshot"`
+	// disk backup is billed on its own.
+	KeepDiskBackup bool `mapstructure:"keep_disk_backup"`
 
 	// Reach the Server's SSH port directly at its IPv6 address instead of
 	// through the API's tunnel. Only for a machine with IPv6 connectivity to
@@ -112,8 +112,8 @@ type Config struct {
 	// How long to wait for the Server to stop after a graceful stop request
 	// before it is stopped by force. Default 5m.
 	StopTimeout time.Duration `mapstructure:"stop_timeout"`
-	// How long to wait for the Snapshot. Default 1h.
-	SnapshotTimeout time.Duration `mapstructure:"snapshot_timeout"`
+	// How long to wait for the disk backup. Default 1h.
+	DiskBackupTimeout time.Duration `mapstructure:"disk_backup_timeout"`
 	// How long to wait for the Custom Operating System to be ready. Default 6h.
 	ImportTimeout time.Duration `mapstructure:"import_timeout"`
 
@@ -212,11 +212,11 @@ func (c *Config) Prepare(raws ...interface{}) ([]string, []string, error) {
 	if len(c.ServerName) > 63 {
 		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("server_name must be at most 63 characters"))
 	}
-	if c.SnapshotName == "" {
-		c.SnapshotName = c.CustomOperatingSystemName
+	if c.DiskBackupName == "" {
+		c.DiskBackupName = c.CustomOperatingSystemName
 	}
-	if len(c.SnapshotName) > 63 {
-		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("snapshot_name must be at most 63 characters"))
+	if len(c.DiskBackupName) > 63 {
+		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("disk_backup_name must be at most 63 characters"))
 	}
 
 	if c.ServerTimeout == 0 {
@@ -225,8 +225,8 @@ func (c *Config) Prepare(raws ...interface{}) ([]string, []string, error) {
 	if c.StopTimeout == 0 {
 		c.StopTimeout = 5 * time.Minute
 	}
-	if c.SnapshotTimeout == 0 {
-		c.SnapshotTimeout = time.Hour
+	if c.DiskBackupTimeout == 0 {
+		c.DiskBackupTimeout = time.Hour
 	}
 	if c.ImportTimeout == 0 {
 		c.ImportTimeout = 6 * time.Hour

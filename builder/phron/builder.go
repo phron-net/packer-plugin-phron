@@ -44,7 +44,7 @@ func (b *Builder) Prepare(raws ...interface{}) ([]string, []string, error) {
 }
 
 // Run builds the image: create a temporary Server, provision it over SSH
-// through the API's tunnel, stop it, save it as a Snapshot, turn that into a
+// through the API's tunnel, stop it, save it as a disk backup, turn that into a
 // Custom Operating System and delete everything temporary.
 func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook) (packersdk.Artifact, error) {
 	cl := b.client
@@ -78,7 +78,7 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook)
 		},
 		new(commonsteps.StepProvision),
 		&stepStopServer{api: cl.API, config: &b.config},
-		&stepSnapshot{api: cl.API, config: &b.config},
+		&stepDiskBackup{api: cl.API, config: &b.config},
 		&stepCreateCustomOS{api: cl.API, config: &b.config},
 	}
 
