@@ -32,6 +32,8 @@ type fakeAPI struct {
 	deleted      bool
 	osGets       int
 	importFails  bool
+	firmware     phronv1.ServerFirmware
+	tpm          bool
 	sourceStates map[string]phronv1.CustomOperatingSystemState
 }
 
@@ -89,6 +91,8 @@ func (f *fakeAPI) GetServer(_ context.Context, r *connect.Request[phronv1.GetSer
 		State:      phronv1.ServerState_SERVER_STATE_RUNNING,
 		Power:      phronv1.ServerPower_SERVER_POWER_RUNNING,
 		SshAddress: "2001:db8::10",
+		Firmware:   f.firmware,
+		Tpm:        f.tpm,
 	}
 	if f.stopped {
 		srv.State = phronv1.ServerState_SERVER_STATE_STOPPED
@@ -300,6 +304,39 @@ func TestBuildCreatesTheCustomOperatingSystemAndCleansUp(t *testing.T) {
 	}
 	if api.indexOf("DeleteServer") > api.indexOf("DeleteSshKey") {
 		t.Error("the key must go after the Server")
+	}
+}
+
+// The saved image takes the firmware and TPM of the temporary Server, which the source may have set.
+func TestTheBuiltImageKeepsTheServersFirmwareAndTpm(t *testing.T) {
+	api := &fakeAPI{firmware: phronv1.ServerFirmware_SERVER_FIRMWARE_UEFI_SECURE, tpm: true, sourceStates: map[string]phronv1.CustomOperatingSystemState{
+		"cos-0": phronv1.CustomOperatingSystemState_CUSTOM_OPERATING_SYSTEM_STATE_READY,
+	}}
+	raw := baseConfig()
+	delete(raw, "source_operating_system_id")
+	raw["source_custom_operating_system_id"] = "cos-0"
+	raw["firmware"] = "uefi_secure"
+	raw["tpm"] = true
+	b := newBuilder(t, api, raw)
+	if _, err := b.Run(context.Background(), packersdk.TestUi(t), &packersdk.MockHook{}); err != nil {
+		t.Fatal(err)
+	}
+	cs := api.createServer
+	if cs.GetFirmware() != phronv1.ServerFirmware_SERVER_FIRMWARE_UEFI_SECURE || cs.Tpm == nil || !cs.GetTpm() {
+		t.Fatalf("create server request = %+v", cs)
+	}
+	co := api.createOS
+	if co.GetFirmware() != phronv1.ServerFirmware_SERVER_FIRMWARE_UEFI_SECURE || !co.GetTpm() {
+		t.Fatalf("create custom os request = %+v", co)
+	}
+}
+
+func TestFirmwareNeedsACustomSource(t *testing.T) {
+	raw := baseConfig()
+	raw["firmware"] = "uefi"
+	var b Builder
+	if _, _, err := b.Prepare(raw); err == nil {
+		t.Fatal("firmware with a platform Operating System must be refused")
 	}
 }
 

@@ -69,6 +69,15 @@ type Config struct {
 	// The id of one of your Custom Operating Systems to start from, to layer a
 	// build on an earlier one.
 	SourceCustomOperatingSystemID string `mapstructure:"source_custom_operating_system_id"`
+	// The firmware the temporary Server boots with: "bios", "uefi" or
+	// "uefi_secure". Only with source_custom_operating_system_id (a platform
+	// Operating System boots as its image does); left out, it is the source's.
+	// The built Custom Operating System gets the Server's firmware either way.
+	Firmware string `mapstructure:"firmware"`
+	// Give the temporary Server a virtual TPM 2.0. Only with
+	// source_custom_operating_system_id; left out, it is the source's setting.
+	// The built Custom Operating System gets the Server's setting either way.
+	TPM config.Trilean `mapstructure:"tpm"`
 
 	// The temporary Server's name. Defaults to "packer-" and a random suffix.
 	ServerName string `mapstructure:"server_name"`
@@ -172,6 +181,15 @@ func (c *Config) Prepare(raws ...interface{}) ([]string, []string, error) {
 		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("set source_operating_system_id or source_custom_operating_system_id"))
 	case c.SourceOperatingSystemID != "" && c.SourceCustomOperatingSystemID != "":
 		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("set only one of source_operating_system_id and source_custom_operating_system_id"))
+	}
+	c.Firmware = strings.ToLower(c.Firmware)
+	switch c.Firmware {
+	case "", "bios", "uefi", "uefi_secure":
+	default:
+		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("firmware must be \"bios\", \"uefi\" or \"uefi_secure\", not %q", c.Firmware))
+	}
+	if c.SourceOperatingSystemID != "" && (c.Firmware != "" || c.TPM != config.TriUnset) {
+		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("firmware and tpm need source_custom_operating_system_id: a platform Operating System boots as its image does"))
 	}
 	if c.Location == "" && c.SourceCustomOperatingSystemID == "" {
 		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("location is required (for example \"fsn1\")"))

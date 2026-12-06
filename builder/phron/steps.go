@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/hashicorp/packer-plugin-sdk/multistep"
 	packersdk "github.com/hashicorp/packer-plugin-sdk/packer"
+	"github.com/hashicorp/packer-plugin-sdk/template/config"
 	"github.com/hashicorp/packer-plugin-sdk/uuid"
 
 	phronv1 "github.com/phron-net/api/gen/zonhoren/phron/v1"
@@ -171,6 +172,18 @@ func (s *stepCreateServer) Run(ctx context.Context, state multistep.StateBag) mu
 	}
 	if c.SourceCustomOperatingSystemID != "" {
 		req.CustomOperatingSystemId = c.SourceCustomOperatingSystemID
+		switch c.Firmware {
+		case "bios":
+			req.Firmware = phronv1.ServerFirmware_SERVER_FIRMWARE_BIOS
+		case "uefi":
+			req.Firmware = phronv1.ServerFirmware_SERVER_FIRMWARE_UEFI
+		case "uefi_secure":
+			req.Firmware = phronv1.ServerFirmware_SERVER_FIRMWARE_UEFI_SECURE
+		}
+		if c.TPM != config.TriUnset {
+			tpm := c.TPM == config.TriTrue
+			req.Tpm = &tpm
+		}
 	} else {
 		req.OperatingSystemId = c.SourceOperatingSystemID
 	}
@@ -451,6 +464,12 @@ func (s *stepCreateCustomOS) Run(ctx context.Context, state multistep.StateBag) 
 			},
 		},
 		CloudInit: !c.DisableCloudInit,
+	}
+	// The saved disk boots the way the temporary Server did: a system installed for UEFI
+	// does not start under BIOS.
+	if srv, ok := state.Get("server").(*phronv1.Server); ok {
+		req.Firmware = srv.GetFirmware()
+		req.Tpm = srv.GetTpm()
 	}
 	if req.CloudInit {
 		req.LoginUser = state.Get("login_user").(string)

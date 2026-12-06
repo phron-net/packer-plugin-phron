@@ -32,6 +32,8 @@ SSH goes through the Phron API's tunnel, so the machine running Packer needs IPv
 - `vcpus` (int, required), `memory_gib` (int, required), `disk_gib` (int, required) - The Server's size. `disk_gib` is also the smallest disk a Server created from the result can have, and must be at least the source's minimum.
 - `source_operating_system_id` (string) - A platform Operating System, for example `debian-13`. Exactly one of this and the next.
 - `source_custom_operating_system_id` (string) - One of your Custom Operating Systems to build on. It must be `READY` and run cloud-init.
+- `firmware` (string) - The temporary Server's firmware: `bios`, `uefi` or `uefi_secure`. Only with `source_custom_operating_system_id`; default the source's. The built Custom Operating System gets the Server's firmware either way, so a UEFI source gives a UEFI result.
+- `tpm` (bool) - Give the temporary Server a virtual TPM 2.0. Only with `source_custom_operating_system_id`; default the source's. The built Custom Operating System gets the Server's setting either way.
 - `server_name` (string) - The Server's name. Default `packer-` and a random suffix.
 - `user_data` (string) - Cloud-init user data for the first boot, at most 64 KiB, whose first line is `#cloud-config`, `#!`, `#cloud-boothook` or `#include`. Packer interpolates it like any string (write a literal `{{` as `{{ "{{" }}`).
 - `user_data_file` (string) - Read the user data from a file; the content is used as it is, with no interpolation. Exclusive with `user_data`.

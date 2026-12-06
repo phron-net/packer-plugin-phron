@@ -344,8 +344,8 @@ github.com/packer-community/winrmcp v0.0.0-20180921211025-c76d91c1e7db/go.mod h1
 github.com/pascaldekloe/goe v0.0.0-20180627143212-57f6aae5913c/go.mod h1:lzWF7FIEvWOWxwDKqyGYQf6ZUaNfKdP144TG7ZOy1lc=
 github.com/pascaldekloe/goe v0.1.0 h1:cBOtyMzM9HTpWjXfbbunk26uA6nG3a8n06Wieeh0MwY=
 github.com/pascaldekloe/goe v0.1.0/go.mod h1:lzWF7FIEvWOWxwDKqyGYQf6ZUaNfKdP144TG7ZOy1lc=
-github.com/phron-net/api v0.15.0 h1:xj1F3KRyVYBv8TVcbrDYEcxhvHJVj8IaVstyGieUz24=
-github.com/phron-net/api v0.15.0/go.mod h1:GHKChv3KMTmRXu3VnBvNIUWz9R9Lp9UORrHvNWI6Ol4=
+github.com/phron-net/api v0.35.0 h1:8UtUvhlA5EGAZGpgf/XXocvxvxv9g4DVkwaqmTgXgE8=
+github.com/phron-net/api v0.35.0/go.mod h1:GHKChv3KMTmRXu3VnBvNIUWz9R9Lp9UORrHvNWI6Ol4=
 github.com/phron-net/phron-cli v0.1.1 h1:PBzobIZnVZ5HZCagWeJ38vips0SnYq6oiVCLDiVW5eE=
 github.com/phron-net/phron-cli v0.1.1/go.mod h1:sebJaZNcZVmIdtdS7sFVEbNftISU+u8ADgbjnHRriv0=
 github.com/pkg/errors v0.8.0/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
