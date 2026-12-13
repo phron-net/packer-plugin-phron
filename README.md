@@ -27,12 +27,10 @@ Create an API client (a machine user) of your Organization on the console's **AP
 |---|---|---|
 | `PHRON_CLIENT_ID` | the API client's client ID | required |
 | `PHRON_CLIENT_SECRET` | its client secret | required |
-| `PHRON_PROJECT_ID` | the project id on the API clients page; builds the scope | required unless `PHRON_SCOPE` is set |
-| `PHRON_SCOPE` | the complete OAuth scope | built from `PHRON_PROJECT_ID` |
 | `PHRON_ENDPOINT` | the API base URL | `https://api.phron.net` |
-| `PHRON_TOKEN_URL` | the OAuth token endpoint | `https://auth.atestum.com/oauth/v2/token` |
+| `PHRON_TOKEN_URL` | the OAuth token endpoint | `https://api.phron.net/oauth/token` |
 
-Each can also be set in the source block (`client_id`, `client_secret`, `project_id`, `scope`, `endpoint`, `token_url`); prefer the environment for the secret.
+Each can also be set in the source block (`client_id`, `client_secret`, `endpoint`, `token_url`); prefer the environment for the secret.
 
 ## Example
 

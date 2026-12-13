@@ -169,7 +169,6 @@ func baseConfig() map[string]interface{} {
 		"communicator":                 "none",
 		"client_id":                    "id",
 		"client_secret":                "secret",
-		"project_id":                   "123",
 		"source_operating_system_id":   "debian-13",
 		"location":                     "fsn1",
 		"vcpus":                        2,
@@ -251,11 +250,9 @@ func TestPrepareRefusesBothSourcesAndNoSource(t *testing.T) {
 func TestPrepareReadsTheSecretFromTheEnvironment(t *testing.T) {
 	t.Setenv("PHRON_CLIENT_ID", "env-id")
 	t.Setenv("PHRON_CLIENT_SECRET", "env-secret")
-	t.Setenv("PHRON_PROJECT_ID", "9")
 	raw := baseConfig()
 	delete(raw, "client_id")
 	delete(raw, "client_secret")
-	delete(raw, "project_id")
 	var b Builder
 	if _, _, err := b.Prepare(raw); err != nil {
 		t.Fatal(err)

@@ -3,7 +3,6 @@
 #
 #   export PHRON_CLIENT_ID=...       # an API client of your Organization
 #   export PHRON_CLIENT_SECRET=...
-#   export PHRON_PROJECT_ID=...      # shown on the console's API clients page
 #   packer init example
 #   packer build -var location=fsn1 example
 

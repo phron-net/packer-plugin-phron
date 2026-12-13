@@ -31,17 +31,11 @@ type Config struct {
 	// The API client's client secret. Defaults to the PHRON_CLIENT_SECRET
 	// environment variable.
 	ClientSecret string `mapstructure:"client_secret"`
-	// The Phron project id shown on the console's API clients page. Defaults to
-	// the PHRON_PROJECT_ID environment variable. Ignored when scope is set.
-	ProjectID string `mapstructure:"project_id"`
-	// The complete OAuth scope. Defaults to the PHRON_SCOPE environment
-	// variable.
-	Scope string `mapstructure:"scope"`
 	// The API base URL. Defaults to the PHRON_ENDPOINT environment variable,
 	// then https://api.phron.net.
 	Endpoint string `mapstructure:"endpoint"`
 	// The OAuth token endpoint. Defaults to the PHRON_TOKEN_URL environment
-	// variable.
+	// variable, then https://api.phron.net/oauth/token.
 	TokenURL string `mapstructure:"token_url"`
 
 	// The Workspace (its id) the temporary Server and the Custom Operating
@@ -150,8 +144,8 @@ func (c *Config) Prepare(raws ...interface{}) ([]string, []string, error) {
 	var warnings []string
 
 	settings := c.settings().FromEnv()
-	c.ClientID, c.ClientSecret, c.ProjectID = settings.ClientID, settings.ClientSecret, settings.ProjectID
-	c.Scope, c.Endpoint, c.TokenURL = settings.Scope, settings.Endpoint, settings.TokenURL
+	c.ClientID, c.ClientSecret = settings.ClientID, settings.ClientSecret
+	c.Endpoint, c.TokenURL = settings.Endpoint, settings.TokenURL
 	for _, e := range settings.Validate() {
 		errs = packersdk.MultiErrorAppend(errs, e)
 	}
@@ -260,8 +254,6 @@ func (c *Config) settings() client.Settings {
 	return client.Settings{
 		ClientID:     c.ClientID,
 		ClientSecret: c.ClientSecret,
-		ProjectID:    c.ProjectID,
-		Scope:        c.Scope,
 		Endpoint:     c.Endpoint,
 		TokenURL:     c.TokenURL,
 	}

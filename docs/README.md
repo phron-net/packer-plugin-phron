@@ -29,4 +29,4 @@ Alternatively, install it with `packer plugins install github.com/phron-net/phro
 
 ### Authentication
 
-Both components sign in as an API client (a machine user) of your Organization, with `PHRON_CLIENT_ID`, `PHRON_CLIENT_SECRET` and `PHRON_PROJECT_ID` from the environment (or the same-named arguments `client_id`, `client_secret` and `project_id`). `PHRON_SCOPE`, `PHRON_ENDPOINT` and `PHRON_TOKEN_URL` are optional.
+Both components sign in as an API client (a machine user) of your Organization, with `PHRON_CLIENT_ID` and `PHRON_CLIENT_SECRET` from the environment (or the same-named arguments `client_id` and `client_secret`). `PHRON_ENDPOINT` and `PHRON_TOKEN_URL` are optional.

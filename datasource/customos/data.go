@@ -29,11 +29,6 @@ type Config struct {
 	// The API client's client secret. Defaults to the PHRON_CLIENT_SECRET
 	// environment variable.
 	ClientSecret string `mapstructure:"client_secret"`
-	// The Phron project id from the console's API clients page. Defaults to the
-	// PHRON_PROJECT_ID environment variable.
-	ProjectID string `mapstructure:"project_id"`
-	// The complete OAuth scope. Defaults to the PHRON_SCOPE environment variable.
-	Scope string `mapstructure:"scope"`
 	// The API base URL. Defaults to the PHRON_ENDPOINT environment variable.
 	Endpoint string `mapstructure:"endpoint"`
 	// The OAuth token endpoint. Defaults to the PHRON_TOKEN_URL environment
@@ -184,8 +179,6 @@ func (c *Config) settings() client.Settings {
 	return client.Settings{
 		ClientID:     c.ClientID,
 		ClientSecret: c.ClientSecret,
-		ProjectID:    c.ProjectID,
-		Scope:        c.Scope,
 		Endpoint:     c.Endpoint,
 		TokenURL:     c.TokenURL,
 	}

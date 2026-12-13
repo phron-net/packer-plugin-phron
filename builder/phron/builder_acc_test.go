@@ -13,11 +13,10 @@ import (
 // The acceptance test builds a real Custom Operating System and bills for it
 // (a few minutes of a small Server and the stored disk). It runs only with
 // PACKER_ACC=1, a packer binary on PATH, the plugin installed (make dev), and
-// PHRON_CLIENT_ID, PHRON_CLIENT_SECRET, PHRON_PROJECT_ID and PHRON_ACC_LOCATION
-// set. Start it with `make testacc`.
+// PHRON_CLIENT_ID, PHRON_CLIENT_SECRET and PHRON_ACC_LOCATION set. Start it with `make testacc`.
 func TestAccBuilder(t *testing.T) {
 	if os.Getenv("PACKER_ACC") != "" {
-		for _, name := range []string{"PHRON_CLIENT_ID", "PHRON_CLIENT_SECRET", "PHRON_PROJECT_ID", "PHRON_ACC_LOCATION"} {
+		for _, name := range []string{"PHRON_CLIENT_ID", "PHRON_CLIENT_SECRET", "PHRON_ACC_LOCATION"} {
 			if os.Getenv(name) == "" {
 				t.Fatalf("the acceptance test needs %s", name)
 			}

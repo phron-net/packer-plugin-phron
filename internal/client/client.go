@@ -5,10 +5,13 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -53,10 +56,74 @@ type Client struct {
 type Settings struct {
 	ClientID     string
 	ClientSecret string
-	ProjectID    string
-	Scope        string
 	Endpoint     string
 	TokenURL     string
+}
+
+const (
+	// DefaultEndpoint is the API's base URL.
+	DefaultEndpoint = "https://api.phron.net"
+	// DefaultTokenURL is the OAuth token endpoint.
+	DefaultTokenURL = "https://api.phron.net/oauth/token"
+)
+
+// resolved fills the defaults and checks the required fields.
+func (s Settings) resolved() (Settings, error) {
+	if s.Endpoint == "" {
+		s.Endpoint = DefaultEndpoint
+	}
+	s.Endpoint = strings.TrimRight(s.Endpoint, "/")
+	if s.TokenURL == "" {
+		s.TokenURL = DefaultTokenURL
+	}
+	if s.ClientID == "" {
+		return s, errors.New("set PHRON_CLIENT_ID to the API client's client ID")
+	}
+	if s.ClientSecret == "" {
+		return s, errors.New("set PHRON_CLIENT_SECRET to the API client's client secret")
+	}
+	return s, nil
+}
+
+// token is an access token and when it stops being valid (zero when the
+// server did not say).
+type token struct {
+	AccessToken string
+	Expiry      time.Time
+}
+
+// fetchToken exchanges the client credentials for an access token: a
+// client-credentials grant with the client ID and secret as HTTP Basic, and no
+// scope.
+func fetchToken(ctx context.Context, s Settings) (token, error) {
+	form := url.Values{"grant_type": {"client_credentials"}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.TokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return token{}, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetBasicAuth(url.QueryEscape(s.ClientID), url.QueryEscape(s.ClientSecret))
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return token{}, fmt.Errorf("the token request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if resp.StatusCode != http.StatusOK {
+		return token{}, fmt.Errorf("the sign-in was refused (%s); check the client ID and secret", resp.Status)
+	}
+	var out struct {
+		AccessToken string `json:"access_token"`
+		ExpiresIn   int64  `json:"expires_in"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil || out.AccessToken == "" {
+		return token{}, errors.New("the token response held no access token")
+	}
+	t := token{AccessToken: out.AccessToken}
+	if out.ExpiresIn > 0 {
+		t.Expiry = time.Now().Add(time.Duration(out.ExpiresIn) * time.Second)
+	}
+	return t, nil
 }
 
 // FromEnv fills each empty field from its environment variable.
@@ -68,8 +135,6 @@ func (s Settings) FromEnv() Settings {
 	}
 	pick(&s.ClientID, "PHRON_CLIENT_ID")
 	pick(&s.ClientSecret, "PHRON_CLIENT_SECRET")
-	pick(&s.ProjectID, "PHRON_PROJECT_ID")
-	pick(&s.Scope, "PHRON_SCOPE")
 	pick(&s.Endpoint, "PHRON_ENDPOINT")
 	pick(&s.TokenURL, "PHRON_TOKEN_URL")
 	return s
@@ -77,27 +142,16 @@ func (s Settings) FromEnv() Settings {
 
 // Validate reports what is missing, as a list of errors.
 func (s Settings) Validate() []error {
-	if _, err := s.FromEnv().tunnelConfig().Resolved(); err != nil {
+	if _, err := s.FromEnv().resolved(); err != nil {
 		return []error{err}
 	}
 	return nil
 }
 
-func (s Settings) tunnelConfig() tunnel.Config {
-	return tunnel.Config{
-		ClientID:     s.ClientID,
-		ClientSecret: s.ClientSecret,
-		ProjectID:    s.ProjectID,
-		Scope:        s.Scope,
-		Endpoint:     s.Endpoint,
-		TokenURL:     s.TokenURL,
-	}
-}
-
 // New builds a client. It signs in lazily: the first call fetches a token, and
 // a token about to expire is replaced.
 func New(s Settings) (*Client, error) {
-	cfg, err := s.FromEnv().tunnelConfig().Resolved()
+	cfg, err := s.FromEnv().resolved()
 	if err != nil {
 		return nil, err
 	}
@@ -120,9 +174,9 @@ func New(s Settings) (*Client, error) {
 }
 
 type tokenSource struct {
-	cfg tunnel.Config
+	cfg Settings
 	mu  sync.Mutex
-	tok tunnel.Token
+	tok token
 }
 
 func (t *tokenSource) token(ctx context.Context) (string, error) {
@@ -131,7 +185,7 @@ func (t *tokenSource) token(ctx context.Context) (string, error) {
 	if t.tok.AccessToken != "" && time.Until(t.tok.Expiry) > time.Minute {
 		return t.tok.AccessToken, nil
 	}
-	tok, err := tunnel.FetchToken(ctx, t.cfg)
+	tok, err := fetchToken(ctx, t.cfg)
 	if err != nil {
 		return "", err
 	}
