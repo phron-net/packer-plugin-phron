@@ -7,24 +7,26 @@ import (
 	"testing"
 )
 
-func TestResolvedDefaultsAndRequiredFields(t *testing.T) {
-	if _, err := (Settings{ClientSecret: "s"}).resolved(); err == nil {
+func TestConfigDefaultsAndRequiredFields(t *testing.T) {
+	if _, err := (Settings{ClientSecret: "s"}).config(); err == nil {
 		t.Fatal("a missing client ID must be refused")
 	}
-	if _, err := (Settings{ClientID: "i"}).resolved(); err == nil {
+	if _, err := (Settings{ClientID: "i"}).config(); err == nil {
 		t.Fatal("a missing client secret must be refused")
 	}
-	s, err := Settings{ClientID: "i", ClientSecret: "s", Endpoint: "https://x.example/"}.resolved()
+	c, err := Settings{ClientID: "i", ClientSecret: "s", Endpoint: "https://x.example/"}.config()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.TokenURL != "https://api.phron.net/oauth/token" || s.Endpoint != "https://x.example" {
-		t.Fatalf("defaults: %+v", s)
+	if c.TokenURL != "https://api.phron.net/oauth/token" || c.Endpoint != "https://x.example" {
+		t.Fatalf("defaults: %+v", c)
 	}
 }
 
-func TestFetchTokenSendsNoScope(t *testing.T) {
+func TestTokenSourceSignsInOnceWithNoScope(t *testing.T) {
+	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
 		if err := r.ParseForm(); err != nil {
 			t.Error(err)
 		}
@@ -39,11 +41,21 @@ func TestFetchTokenSendsNoScope(t *testing.T) {
 		_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`))
 	}))
 	defer srv.Close()
-	tok, err := fetchToken(context.Background(), Settings{ClientID: "i", ClientSecret: "s", TokenURL: srv.URL})
+	cfg, err := Settings{ClientID: "i", ClientSecret: "s", TokenURL: srv.URL}.config()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tok.AccessToken != "tok" || tok.Expiry.IsZero() {
-		t.Fatalf("token: %+v", tok)
+	ts := &tokenSource{cfg: cfg}
+	for range 2 {
+		tok, err := ts.token(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tok != "tok" {
+			t.Fatalf("token: %q", tok)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("a valid token must be reused; the endpoint was called %d times", calls)
 	}
 }
