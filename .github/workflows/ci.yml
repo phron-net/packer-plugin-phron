@@ -18,6 +18,18 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.3"
+          cache: false
+      # A rolling Go build cache per job kind: setup-go's is keyed on go.sum alone, so
+      # its first save is frozen and every job recompiles what it lacks.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-test-${{ runner.os }}-
       - name: install packer-sdc
         run: |
           sdk=$(go list -m -f '{{.Version}}' github.com/hashicorp/packer-plugin-sdk)
@@ -52,6 +64,18 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.3"
+          cache: false
+      # A rolling Go build cache per job kind: setup-go's is keyed on go.sum alone, so
+      # its first save is frozen and every job recompiles what it lacks.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-check-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-check-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-check-${{ runner.os }}-
       - name: install packer-sdc
         run: |
           sdk=$(go list -m -f '{{.Version}}' github.com/hashicorp/packer-plugin-sdk)
@@ -83,6 +107,18 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.3"
+          cache: false
+      # A rolling Go build cache per job kind: setup-go's is keyed on go.sum alone, so
+      # its first save is frozen and every job recompiles what it lacks.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-release-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-release-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-release-${{ runner.os }}-
       - name: install packer-sdc
         run: |
           sdk=$(go list -m -f '{{.Version}}' github.com/hashicorp/packer-plugin-sdk)
