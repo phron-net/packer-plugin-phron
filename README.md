@@ -2,7 +2,7 @@
 
 Build a [Phron](https://phron.net) **Custom Operating System** with [Packer](https://developer.hashicorp.com/packer): the `phron` builder starts a temporary Server, runs your provisioners over SSH, stops the Server, takes an on-demand disk backup of it, turns that into a Custom Operating System and deletes everything temporary. The artifact is the Custom Operating System's id, which a Server is created from (`custom_operating_system_id`).
 
-It works from a machine with **IPv4 only**, such as a typical CI runner. A Phron Server has an IPv6 address and no IPv4 address, so the plugin reaches its SSH port through the Phron API's tunnel (`wss://api.phron.net/servers/<id>/tunnel`), signed in with the same OAuth client as the API calls. No bastion host and no `ProxyCommand` are needed. On a machine with IPv6 you can set `ssh_direct = true` to connect directly.
+It works from a machine with **IPv4 only**, such as a typical CI runner. A Phron Server has an IPv6 address, and an IPv4 address only if you added one, so the plugin reaches its SSH port through the Phron API's tunnel (`wss://api.phron.net/servers/<id>/tunnel`), signed in with the same OAuth client as the API calls. No bastion host and no `ProxyCommand` are needed. On a machine with IPv6 you can set `ssh_direct = true` to connect directly.
 
 ## Install
 
