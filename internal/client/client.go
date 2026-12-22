@@ -18,7 +18,7 @@ import (
 
 	phronv1 "github.com/phron-net/api/gen/zonhoren/phron/v1"
 	"github.com/phron-net/api/gen/zonhoren/phron/v1/phronv1connect"
-	"github.com/phron-net/phron-cli/tunnel"
+	"github.com/phron-net/packer-plugin-phron/internal/tunnel"
 )
 
 // API is the part of ServerService the plugin calls. phronv1connect's
@@ -57,8 +57,8 @@ type Settings struct {
 	TokenURL     string
 }
 
-// config is the Settings as the phron command's tunnel package takes them, with
-// the defaults filled and the required fields checked.
+// config is the Settings as the tunnel package takes them, with the defaults
+// filled and the required fields checked.
 func (s Settings) config() (tunnel.Config, error) {
 	return tunnel.Config{
 		ClientID:     s.ClientID,
