@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - The sign-in and SSH tunnel code is part of the plugin, which no longer requires `github.com/phron-net/phron-cli`. No change in behaviour.
 - A build whose disk backup fails says why.
