@@ -405,6 +405,9 @@ func (s *stepDiskBackup) Run(ctx context.Context, state multistep.StateBag) mult
 			case phronv1.ServerDiskBackupState_SERVER_DISK_BACKUP_STATE_READY:
 				return true, nil
 			case phronv1.ServerDiskBackupState_SERVER_DISK_BACKUP_STATE_FAILED:
+				if why := b.GetFailureReason(); why != "" {
+					return false, fmt.Errorf("the disk backup failed: %s", why)
+				}
 				return false, fmt.Errorf("the disk backup failed")
 			}
 			return false, nil
