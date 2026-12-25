@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2
 
 - The disk backup is asked for with a `request_id`, so a call sent twice takes one disk backup, not two billed ones.
 - Requires `github.com/phron-net/api` v0.143.0.
