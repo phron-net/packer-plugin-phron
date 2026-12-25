@@ -383,8 +383,9 @@ func (s *stepDiskBackup) Run(ctx context.Context, state multistep.StateBag) mult
 	s.serverID = state.Get("server_id").(string)
 	ui.Say("Taking an on-demand disk backup of the Server's disk...")
 	resp, err := s.api.CreateServerDiskBackup(ctx, connect.NewRequest(&phronv1.CreateServerDiskBackupRequest{
-		ServerId: s.serverID,
-		Name:     s.config.DiskBackupName,
+		ServerId:  s.serverID,
+		Name:      s.config.DiskBackupName,
+		RequestId: uuid.TimeOrderedUUID(),
 	}))
 	if err != nil {
 		return halt(state, ui, client.Describe("could not take the disk backup", err))

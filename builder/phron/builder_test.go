@@ -2,6 +2,7 @@ package phron
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -117,8 +118,11 @@ func (f *fakeAPI) DeleteServer(context.Context, *connect.Request[phronv1.DeleteS
 	return connect.NewResponse(&phronv1.DeleteServerResponse{}), nil
 }
 
-func (f *fakeAPI) CreateServerDiskBackup(context.Context, *connect.Request[phronv1.CreateServerDiskBackupRequest]) (*connect.Response[phronv1.CreateServerDiskBackupResponse], error) {
+func (f *fakeAPI) CreateServerDiskBackup(_ context.Context, req *connect.Request[phronv1.CreateServerDiskBackupRequest]) (*connect.Response[phronv1.CreateServerDiskBackupResponse], error) {
 	f.note("CreateServerDiskBackup")
+	if req.Msg.GetRequestId() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("no request_id"))
+	}
 	return connect.NewResponse(&phronv1.CreateServerDiskBackupResponse{DiskBackup: &phronv1.ServerDiskBackup{Id: "snap-1"}}), nil
 }
 

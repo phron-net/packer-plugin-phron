@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The disk backup is asked for with a `request_id`, so a call sent twice takes one disk backup, not two billed ones.
+- Requires `github.com/phron-net/api` v0.143.0.
+
 ## 0.4.1
 
 - The sign-in and SSH tunnel code is part of the plugin, which no longer requires `github.com/phron-net/phron-cli`. No change in behaviour.
