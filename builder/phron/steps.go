@@ -116,6 +116,8 @@ func (s *stepCreateSSHKey) Run(ctx context.Context, state multistep.StateBag) mu
 	resp, err := s.api.CreateSshKey(ctx, connect.NewRequest(&phronv1.CreateSshKeyRequest{
 		Name:      "packer-" + shortID(),
 		PublicKey: pub,
+		// A Server installs only the keys of its own Workspace.
+		WorkspaceId: s.config.WorkspaceID,
 	}))
 	if err != nil {
 		return halt(state, ui, client.Describe("could not register the temporary SSH key", err))

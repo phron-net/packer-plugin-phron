@@ -168,6 +168,25 @@ func (f *fakeAPI) DeleteCustomOperatingSystem(context.Context, *connect.Request[
 	return connect.NewResponse(&phronv1.DeleteCustomOperatingSystemResponse{}), nil
 }
 
+func TestTheTemporaryKeyServerAndImageShareTheWorkspace(t *testing.T) {
+	api := &fakeAPI{}
+	raw := baseConfig()
+	raw["workspace_id"] = "ws-1"
+	b := newBuilder(t, api, raw)
+	if _, err := b.Run(context.Background(), packersdk.TestUi(t), &packersdk.MockHook{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := api.sshKey.GetWorkspaceId(); got != "ws-1" {
+		t.Errorf("ssh key workspace = %q", got)
+	}
+	if got := api.createServer.GetWorkspaceId(); got != "ws-1" {
+		t.Errorf("server workspace = %q", got)
+	}
+	if got := api.createOS.GetWorkspaceId(); got != "ws-1" {
+		t.Errorf("custom operating system workspace = %q", got)
+	}
+}
+
 func baseConfig() map[string]interface{} {
 	return map[string]interface{}{
 		"communicator":                 "none",

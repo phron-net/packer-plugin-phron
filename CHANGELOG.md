@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- With `workspace_id` set, the temporary SSH key is now saved in that Workspace too. It was saved in the Organization's default Workspace, whose keys a Server of another Workspace cannot use.
+
 ## 0.4.2
 
 - The disk backup is asked for with a `request_id`, so a call sent twice takes one disk backup, not two billed ones.
