@@ -1,7 +1,7 @@
 # A Debian 13 image with nginx installed, saved as a Phron Custom Operating
 # System. Build it with:
 #
-#   export PHRON_CLIENT_ID=...       # an API client of your Organization
+#   export PHRON_CLIENT_ID=...       # an API client's ID
 #   export PHRON_CLIENT_SECRET=...
 #   packer init example
 #   packer build -var location=fsn1 example

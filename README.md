@@ -21,7 +21,7 @@ Then run `packer init`, or install by hand with `packer plugins install github.c
 
 ## Sign in
 
-Create an API client (a machine user) of your Organization on the console's **API clients** page, with a Role that may create Servers, disk backups and Custom Operating Systems and open the SSH tunnel (Admin or Developer). Give Packer its credentials through the environment, the same names the [Terraform provider](https://github.com/phron-net/terraform-provider-phron) and the [`phron` command](https://github.com/phron-net/phron-cli) use:
+Create an API client (a machine user) of your Organization or individual account on the console's **API clients** page, with a Role that may create Servers, disk backups and Custom Operating Systems and open the SSH tunnel (Admin or Developer; for an individual account, Workspace Admin or Workspace Developer). Give Packer its credentials through the environment, the same names the [Terraform provider](https://github.com/phron-net/terraform-provider-phron) and the [`phron` command](https://github.com/phron-net/phron-cli) use:
 
 | Variable | Meaning | Default |
 |---|---|---|
