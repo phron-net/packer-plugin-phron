@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.3
 
 - With `workspace_id` set, the temporary SSH key is now saved in that Workspace too. It was saved in the Organization's default Workspace, whose keys a Server of another Workspace cannot use.
+- The documentation says that an individual account has API clients too.
 
 ## 0.4.2
 
